@@ -176,9 +176,21 @@ export function validateCr2(input: PoserNode | string): Cr2ValidationResult {
 
   // Validate Pass 1 Stubs
   const stubNames: string[] = [];
+  const actorsWithGeometry = new Set<string>();
   for (const stub of pass1Actors) {
     const { boneName, fileNum } = extractActorId(stub.name);
+    const stubRef = stub.name.trim().replace(/^actor\s+/, '').trim();
     stubNames.push(stub.name.trim());
+    if (stub.children.some((c) => c.name.trim().startsWith('geomHandlerGeom '))) {
+      actorsWithGeometry.add(stubRef);
+    }
+    if (/\s/.test(boneName)) {
+      addError(
+        'C1.3_WHITESPACE_IN_ACTOR_NAME',
+        `Actor stub '${stub.name.trim()}' contains whitespace in its internal bone name '${boneName}'; internal Poser actor and group names must not contain spaces.`,
+        `root/${stub.name.trim()}`
+      );
+    }
     if (!fileNum) {
       addError('C1.3_MISSING_ACTOR_SUFFIX', `Actor stub '${stub.name}' is missing ':<fileNumber>' suffix.`, `root/${stub.name}`);
     } else {
@@ -194,21 +206,41 @@ export function validateCr2(input: PoserNode | string): Cr2ValidationResult {
           `Pass 1 actor stub '${stub.name}' contains non-stub property '${cn}' (only 'storageOffset' and 'geomHandlerGeom' allowed).`,
           `root/${stub.name}/${cn}`
         );
+      } else if (cn.startsWith('geomHandlerGeom ')) {
+        const parts = cn.split(/\s+/);
+        if (parts.length > 3) {
+          addError(
+            'C1.3_WHITESPACE_IN_ACTOR_NAME',
+            `'${cn}' in stub '${stub.name.trim()}' contains whitespace in its geometry group name; Wavefront OBJ group names must be single tokens.`,
+            `root/${stub.name.trim()}/${cn}`
+          );
+        }
       }
     }
-    void boneName;
   }
 
-  // Validate Pass 2 Full Actors
+  // Pre-collect Pass 2 Full Actors map so cross-actor references (otherActor) can be validated
   const fullActorNames: string[] = [];
   const fullActorMap = new Map<string, PoserNode>();
   for (const actor of pass2Actors) {
-    const { boneName, fileNum } = extractActorId(actor.name);
     const fullHeader = actor.name.trim();
     const refName = fullHeader.replace(/^actor\s+/, '').trim();
     fullActorNames.push(fullHeader);
     fullActorMap.set(refName, actor);
+  }
 
+  // Validate Pass 2 Full Actors
+  for (const actor of pass2Actors) {
+    const { boneName, fileNum } = extractActorId(actor.name);
+    const fullHeader = actor.name.trim();
+
+    if (/\s/.test(boneName)) {
+      addError(
+        'C1.3_WHITESPACE_IN_ACTOR_NAME',
+        `Actor '${fullHeader}' contains whitespace in its internal bone name '${boneName}'; internal Poser actor names must not contain spaces.`,
+        `root/${fullHeader}`
+      );
+    }
     if (!fileNum) {
       addError('C1.3_MISSING_ACTOR_SUFFIX', `Actor '${actor.name}' is missing ':<fileNumber>' suffix.`, `root/${actor.name}`);
     } else {
@@ -303,10 +335,24 @@ export function validateCr2(input: PoserNode | string): Cr2ValidationResult {
     }
 
     // Validate Channels
+    const resolvedParentVal = parentNode
+      ? parentNode.name.trim().replace(/^parent\s+/, '').trim()
+      : '';
+    const refName = fullHeader.replace(/^actor\s+/, '').trim();
+    const hasGeomStub = actorsWithGeometry.has(refName);
     if (!channelsNode || !channelsNode.hasChildrenBlock) {
       addError('C3.5_MISSING_CHANNELS', `Actor '${fullHeader}' is missing 'channels' block.`, actorPath);
     } else {
-      validateActorChannels(channelsNode, boneName, actorPath, addError, addWarning);
+      validateActorChannels(
+        channelsNode,
+        boneName,
+        resolvedParentVal,
+        hasGeomStub,
+        fullActorMap,
+        actorPath,
+        addError,
+        addWarning
+      );
     }
   }
 
@@ -378,6 +424,9 @@ export function validateCr2(input: PoserNode | string): Cr2ValidationResult {
 function validateActorChannels(
   channelsNode: PoserNode,
   boneName: string,
+  parentVal: string,
+  hasGeomStub: boolean,
+  fullActorMap: Map<string, PoserNode>,
   actorPath: string,
   addError: (code: string, message: string, path?: string) => void,
   addWarning: (code: string, message: string, path?: string) => void
@@ -416,6 +465,14 @@ function validateActorChannels(
     }
 
     const chType = chHeader.split(/\s+/)[0];
+    const isOffsetChannel =
+      chType === 'xOffsetA' ||
+      chType === 'yOffsetA' ||
+      chType === 'zOffsetA' ||
+      chType === 'xOffsetB' ||
+      chType === 'yOffsetB' ||
+      chType === 'zOffsetB';
+
     if (chType === 'xOffsetA' || chType === 'yOffsetA' || chType === 'zOffsetA') {
       if (firstOffsetAIdx === -1) firstOffsetAIdx = i;
     } else if (chType === 'rotateX' || chType === 'rotateY' || chType === 'rotateZ') {
@@ -429,6 +486,66 @@ function validateActorChannels(
       chType.startsWith('smoothScale')
     ) {
       hasJointOrTwist = true;
+
+      // Validate deformer otherActor reference
+      const otherActorNode = ch.children.find((c) => c.name.trim().startsWith('otherActor '));
+      const isFlipped = ch.children.some((c) => c.name.trim() === 'flipped');
+      if (otherActorNode) {
+        const otherActorRef = otherActorNode.name.trim().slice('otherActor'.length).trim();
+        if (otherActorRef === 'BODY' || otherActorRef.startsWith('BODY:')) {
+          addError(
+            'C4.8_DEFORMER_REFERENCES_BODY',
+            `Deformer channel '${chHeader}' in '${boneName}' has 'otherActor ${otherActorRef}'; 'BODY' has no geometry and must never be referenced by joint deformers.`,
+            `${currentPath}/otherActor`
+          );
+        } else if (
+          fullActorMap.size > 0 &&
+          !fullActorMap.has(otherActorRef) &&
+          (!isFlipped || hasGeomStub)
+        ) {
+          addError(
+            'C4.8_UNKNOWN_OTHER_ACTOR',
+            `Deformer channel '${chHeader}' in '${boneName}' references non-existent actor 'otherActor ${otherActorRef}'.`,
+            `${currentPath}/otherActor`
+          );
+        }
+      }
+
+      if (chType.startsWith('twist')) {
+        const startPtNode = ch.children.find((c) => c.name.trim().startsWith('startPt '));
+        const endPtNode = ch.children.find((c) => c.name.trim().startsWith('endPt '));
+        const startParts = startPtNode ? startPtNode.name.trim().split(/\s+/) : [];
+        const endParts = endPtNode ? endPtNode.name.trim().split(/\s+/) : [];
+        if (startParts.length !== 2 || endParts.length !== 2) {
+          addError(
+            'C4.9_INVALID_TWIST_ENDPOINTS',
+            `Twist channel '${chHeader}' in '${boneName}' must specify 1D scalar 'startPt <float>' and 'endPt <float>' (found '${startPtNode?.name.trim() ?? 'missing'}' / '${endPtNode?.name.trim() ?? 'missing'}').`,
+            currentPath
+          );
+        }
+      } else if (chType.startsWith('smoothScale')) {
+        const hasSmoothZones = ch.children.some((c) => c.name.trim().startsWith('smoothZones '));
+        const hasInvalidProps = ch.children.some((c) => {
+          const k = c.name.trim().split(/\s+/)[0];
+          return k === 'center' || k === 'startPt' || k === 'endPt' || k === 'matrixActor';
+        });
+        if (!hasSmoothZones || hasInvalidProps) {
+          addError(
+            'C4.10_INVALID_SMOOTHSCALE_PROPS',
+            `SmoothScale channel '${chHeader}' in '${boneName}' must declare 'smoothZones' and must not contain 'center', 'startPt', 'endPt', or 'matrixActor'.`,
+            currentPath
+          );
+        }
+      } else if (chType.startsWith('joint')) {
+        const hasAngles = ch.children.some((c) => c.name.trim().startsWith('angles '));
+        if (!hasAngles) {
+          addError(
+            'C4.11_INVALID_JOINT_PARAMS',
+            `Joint channel '${chHeader}' in '${boneName}' is missing required 'angles' declaration.`,
+            currentPath
+          );
+        }
+      }
     }
 
     // Validate keys block inside every channel
@@ -441,6 +558,21 @@ function validateActorChannels(
         `Channel '${chHeader}' in '${boneName}' has a bare 'keys' line without '{ static ... k 0 ... }' block.`,
         `${currentPath}/keys`
       );
+    } else if (isOffsetChannel) {
+      const staticNode = keysNode.children.find((c) => c.name.trim().startsWith('static'));
+      const isStaticOne = staticNode ? /^static\s+1$/.test(staticNode.name.trim()) : false;
+      const kNode = keysNode.children.find((c) => c.name.trim().startsWith('k '));
+      if (isStaticOne && kNode) {
+        const kParts = kNode.name.trim().split(/\s+/);
+        const kVal = kParts.length >= 3 ? parseFloat(kParts[2]) : 0;
+        if (kVal !== 0 && !Number.isNaN(kVal)) {
+          addError(
+            'C4.6_NONZERO_STATIC_OFFSET_KEY',
+            `Static offset channel '${chHeader}' in '${boneName}' has non-zero keyframe '${kNode.name.trim()}'; static offset channels must use 'k 0 0' while 'initValue' and 'staticValue' hold the offset.`,
+            `${currentPath}/keys`
+          );
+        }
+      }
     }
 
     // Check interpStyleLocked
@@ -497,11 +629,17 @@ function validateActorChannels(
     }
   }
 
-  // Non-BODY, non-hip bones that have geometry or children should have joint/twist channels
-  if (boneName !== 'BODY' && boneName !== 'hip' && !hasJointOrTwist) {
+  // Non-BODY bones whose parent is another deformable bone (not BODY or UNIVERSE) must have joint/twist channels
+  const parentIsBodyOrUniverse =
+    !parentVal ||
+    parentVal === 'UNIVERSE' ||
+    parentVal === 'BODY' ||
+    parentVal.startsWith('BODY:') ||
+    parentVal.startsWith('NONE');
+  if (boneName !== 'BODY' && !parentIsBodyOrUniverse && !hasJointOrTwist) {
     addError(
       'C4.8_MISSING_JOINT_DEFORMERS',
-      `Bone actor '${boneName}' is missing Poser joint deformation channels ('jointX/Y/Z', 'twistX/Y/Z', 'smoothScaleX/Y/Z').`,
+      `Bone actor '${boneName}' (parent '${parentVal}') is missing Poser joint deformation channels ('jointX/Y/Z', 'twistX/Y/Z', 'smoothScaleX/Y/Z').`,
       chPath
     );
   }
@@ -672,6 +810,35 @@ function validateMaterialBlock(
               'C6.2_INLINE_MAP_FLAGS',
               `Map '${mapKeyword}' in '${matNode.name.trim()}' places '${afterQuote}' inline on the same line; Poser requires '0 0' on the following line.`,
               `${matPath}/${mapKeyword}`
+            );
+          }
+        }
+      }
+    }
+    if (line === 'shaderTree') {
+      const shaderTree = matNode.children[i];
+      const firstShaderNode = shaderTree.children[0]?.name.trim() ?? '';
+      if (firstShaderNode !== 'node "poser" "PoserSurface"') {
+        addError(
+          'C6.3_INVALID_SHADERTREE',
+          `Material '${matNode.name.trim()}' has a 'shaderTree' missing root 'node "poser" "PoserSurface"' as its first child (found '${firstShaderNode || 'empty'}').`,
+          `${matPath}/shaderTree`
+        );
+      }
+      for (const sNode of shaderTree.children) {
+        if (!sNode.name.trim().startsWith('node ')) continue;
+        for (const inp of sNode.children) {
+          if (!inp.name.trim().startsWith('nodeInput ')) continue;
+          const hasParmR = inp.children.some((c) => c.name.trim().startsWith('parmR '));
+          const hasParmG = inp.children.some((c) => c.name.trim().startsWith('parmG '));
+          const hasParmB = inp.children.some((c) => c.name.trim().startsWith('parmB '));
+          const hasNode = inp.children.some((c) => c.name.trim().startsWith('node '));
+          const hasFile = inp.children.some((c) => c.name.trim().startsWith('file '));
+          if (!hasParmR || !hasParmG || !hasParmB || !hasNode || !hasFile) {
+            addError(
+              'C6.3_INVALID_SHADERTREE',
+              `Shader '${inp.name.trim()}' in '${sNode.name.trim()}' of '${matNode.name.trim()}' is missing required Poser shader parameters ('parmR', 'parmG', 'parmB', 'node', 'file').`,
+              `${matPath}/shaderTree/${sNode.name.trim()}/${inp.name.trim()}`
             );
           }
         }

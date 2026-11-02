@@ -184,13 +184,13 @@ export class JointNode extends PoserNode {
     deltaScale: number,
     figureName: string = 'Figure'
   ): this {
+    const cleanMaster = masterActor.trim();
     const actorStr =
-      masterActor.includes(':') ||
-      masterActor === 'BODY' ||
-      masterActor === '_SELF_' ||
-      masterActor === 'Figure'
-        ? masterActor
-        : `${masterActor}:1`;
+      cleanMaster === 'BODY' || cleanMaster === '_SELF_' || cleanMaster === 'Figure'
+        ? cleanMaster
+        : cleanMaster.includes(':')
+        ? `${cleanMaster.split(':')[0].trim().replace(/\s+/g, '_')}:${cleanMaster.split(':')[1].trim()}`
+        : `${cleanMaster.replace(/\s+/g, '_')}:1`;
 
     const opNode = new PoserNode(this, 'valueOpDeltaAdd');
     opNode.hasChildrenBlock = false;

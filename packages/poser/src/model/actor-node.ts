@@ -22,18 +22,32 @@ export class ActorNode extends PoserNode {
     outerRadius: number;
   } | null = null;
 
+  static sanitizeActorName(name: string): string {
+    const trimmed = name.trim();
+    const colonIdx = trimmed.lastIndexOf(':');
+    if (colonIdx !== -1) {
+      const base = trimmed.slice(0, colonIdx).trim().replace(/\s+/g, '_');
+      const suffix = trimmed.slice(colonIdx + 1).trim();
+      return `${base}:${suffix}`;
+    }
+    return trimmed.replace(/\s+/g, '_');
+  }
+
   constructor(
     parent: PoserNode | null = null,
     public actorName: string = 'bone',
     public fileNumber: number = 1
   ) {
-    super(parent, `actor ${actorName}:${fileNumber}`);
+    const displayActorName = actorName.trim();
+    const cleanActorName = ActorNode.sanitizeActorName(displayActorName.split(':')[0]);
+    super(parent, `actor ${cleanActorName}:${fileNumber}`);
+    this.actorName = cleanActorName;
     this.hasChildrenBlock = true;
 
-    const isBody = actorName === 'BODY';
+    const isBody = cleanActorName === 'BODY';
     this.hasGeomMetadata = isBody ? 0 : 1;
     if (!isBody) {
-      this.geomHandlerMetadata = { handlerType: 13, actorName };
+      this.geomHandlerMetadata = { handlerType: 13, actorName: cleanActorName };
     }
 
     // Kept as detached helper nodes for backwards compatibility; Pass 1 stubs hold storageOffset/geomHandlerGeom
@@ -49,7 +63,7 @@ export class ActorNode extends PoserNode {
     };
 
     // Required Pass 2 pre-channel header properties
-    addProp(`name ${actorName}`);
+    addProp(`name ${displayActorName}`);
     addProp(isBody ? 'off' : 'on');
     addProp('bend 1');
     addProp(`dynamicsLock ${isBody ? 1 : 0}`);
@@ -194,7 +208,7 @@ export class ActorNode extends PoserNode {
   }
 
   setGeomHandler(handlerType: number = 13, actorName?: string): this {
-    const target = actorName ?? this.actorName;
+    const target = ActorNode.sanitizeActorName(actorName ?? this.actorName);
     this.geomHandlerMetadata = { handlerType, actorName: target };
     if (this.hasGeomMetadata === null) {
       this.hasGeomMetadata = 1;
@@ -246,7 +260,7 @@ export class ActorNode extends PoserNode {
 
   setParent(parentActorName: string): this {
     const fileNum = this.fileNumber ?? 1;
-    let normalized = parentActorName.trim();
+    let normalized = ActorNode.sanitizeActorName(parentActorName);
     if (normalized === 'NONE' || normalized.startsWith('NONE:')) {
       normalized = this.actorName === 'BODY' ? 'UNIVERSE' : `BODY:${fileNum}`;
     } else if (this.actorName === 'BODY') {
@@ -273,6 +287,9 @@ export class ActorNode extends PoserNode {
         this.children.push(node);
       }
     }
+    if (this.channels && this.channels.children.length > 0) {
+      this.createDefaultChannels();
+    }
     return this;
   }
 
@@ -281,7 +298,8 @@ export class ActorNode extends PoserNode {
       (c) => c.name === 'parent' || c.name.startsWith('parent ')
     );
     if (!node) return null;
-    return node.name.split(/\s+/)[1] ?? null;
+    const val = node.name.trim().slice('parent'.length).trim();
+    return val || null;
   }
 
   setSphereFalloff(center: Vector3, innerRadius: number, outerRadius: number): this {

@@ -71,6 +71,10 @@ export class WavefrontMesh {
     return this.normals.length - 1;
   }
 
+  static sanitizeGroupName(name: string): string {
+    return (name || 'default').trim().replace(/\s+/g, '_') || 'default';
+  }
+
   addFace(
     vertices: FaceVertex[],
     group: string = 'default',
@@ -78,7 +82,7 @@ export class WavefrontMesh {
   ): number {
     this.faces.push({
       vertices,
-      group,
+      group: group ? WavefrontMesh.sanitizeGroupName(group) : '',
       material,
     });
     return this.faces.length - 1;
@@ -101,7 +105,8 @@ export class WavefrontMesh {
   }
 
   getFacesByGroup(groupName: string): MeshFace[] {
-    return this.faces.filter((f) => f.group === groupName);
+    const clean = WavefrontMesh.sanitizeGroupName(groupName);
+    return this.faces.filter((f) => f.group === groupName || f.group === clean);
   }
 
   /**

@@ -56,8 +56,8 @@ export class WavefrontWriter {
     // 4. Group Faces: Group -> Material -> Face[]
     const groupMatMap = new Map<string, Map<string, MeshFace[]>>();
     for (const face of mesh.faces) {
-      const g = face.group || 'default';
-      const m = face.material || 'default';
+      const g = WavefrontMesh.sanitizeGroupName(face.group || 'default');
+      const m = (face.material || 'default').trim().replace(/\s+/g, '_') || 'default';
 
       if (!groupMatMap.has(g)) {
         groupMatMap.set(g, new Map());

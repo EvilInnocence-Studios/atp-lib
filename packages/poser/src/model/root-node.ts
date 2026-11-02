@@ -85,15 +85,16 @@ export class RootNode extends PoserNode {
   }
 
   private internalCreateActor(actorName: string): ActorNode {
-    const existing = this.getActor(actorName);
+    const cleanActorName = ActorNode.sanitizeActorName(actorName.split(':')[0]);
+    const existing = this.getActor(cleanActorName);
     if (existing) {
       return existing;
     }
 
     // Create Pass 1 stub (plain PoserNode so getActors() only returns Pass 2 ActorNodes)
-    const stub = new PoserNode(this, `actor ${actorName}:${this.fileNumber}`);
+    const stub = new PoserNode(this, `actor ${cleanActorName}:${this.fileNumber}`);
     stub.hasChildrenBlock = true;
-    this.pass1Stubs.set(actorName, stub);
+    this.pass1Stubs.set(cleanActorName, stub);
 
     // Create Pass 2 full ActorNode
     const actor = new ActorNode(this, actorName, this.fileNumber);
@@ -139,19 +140,20 @@ export class RootNode extends PoserNode {
   }
 
   addActor(actorName: string): ActorNode {
-    if (actorName !== 'BODY') {
+    const cleanActorName = ActorNode.sanitizeActorName(actorName.split(':')[0]);
+    if (cleanActorName !== 'BODY') {
       this.ensureBodyActor();
     }
     const actor = this.internalCreateActor(actorName);
 
     // Ensure figure block exists and register default hierarchy link to BODY if non-BODY
     const fig = this.createFigure(this.figureNode?.figureName ?? 'Figure');
-    if (actorName !== 'BODY') {
+    if (cleanActorName !== 'BODY') {
       const hasLink = fig
         .getChildrenLinks()
-        .some((l) => l.child === `${actorName}:${this.fileNumber}`);
+        .some((l) => l.child === `${cleanActorName}:${this.fileNumber}`);
       if (!hasLink) {
-        fig.addChildNode(actorName, 'BODY');
+        fig.addChildNode(cleanActorName, 'BODY');
       }
     }
 
@@ -166,10 +168,11 @@ export class RootNode extends PoserNode {
    * - Rebuilds child's self joint deformer `otherActor` references and injects `<child>_*` deformers into parent
    */
   linkBoneHierarchy(childName: string, parentName: string): void {
-    const childActor = this.getActor(childName);
-    if (!childActor || childName === 'BODY') return;
+    const cleanChildBase = ActorNode.sanitizeActorName(childName.split(':')[0]);
+    const childActor = this.getActor(cleanChildBase);
+    if (!childActor || cleanChildBase === 'BODY') return;
 
-    const cleanParentBase = parentName.split(':')[0];
+    const cleanParentBase = ActorNode.sanitizeActorName(parentName.split(':')[0]);
     const parentFull =
       cleanParentBase === 'UNIVERSE'
         ? 'UNIVERSE'
@@ -181,7 +184,7 @@ export class RootNode extends PoserNode {
     const fig = this.createFigure(this.figureNode?.figureName ?? 'Figure');
 
     // Remove any existing addChild link for this child before adding the new parent link
-    const childFull = `${childName.split(':')[0]}:${this.fileNumber}`;
+    const childFull = `${cleanChildBase}:${this.fileNumber}`;
     for (let i = 0; i < fig.children.length; i++) {
       if (fig.children[i].name.trim() === `addChild ${childFull}`) {
         fig.children.splice(i, 2);
@@ -195,7 +198,7 @@ export class RootNode extends PoserNode {
       const parentActor = this.getActor(cleanParentBase);
       if (parentActor) {
         parentActor.channels.createChannelsForChild(
-          childName,
+          cleanChildBase,
           childActor.getOrigin(),
           childActor.getEndPoint(),
           this.fileNumber,
@@ -206,7 +209,7 @@ export class RootNode extends PoserNode {
   }
 
   getActor(actorName: string): ActorNode | undefined {
-    const clean = actorName.split(':')[0];
+    const clean = ActorNode.sanitizeActorName(actorName.split(':')[0]);
     return this.pass2Actors.find(
       (a) =>
         a.actorName === actorName ||

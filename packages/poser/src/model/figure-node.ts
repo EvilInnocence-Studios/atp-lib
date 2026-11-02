@@ -45,9 +45,20 @@ export class FigureNode extends PoserNode {
     addProp('locked 0');
   }
 
+  private sanitizeRef(boneRef: string): string {
+    const trimmed = boneRef.trim();
+    const colonIdx = trimmed.lastIndexOf(':');
+    if (colonIdx !== -1) {
+      const base = trimmed.slice(0, colonIdx).trim().replace(/\s+/g, '_');
+      const suffix = trimmed.slice(colonIdx + 1).trim();
+      return `${base}:${suffix}`;
+    }
+    return `${trimmed.replace(/\s+/g, '_')}:${this.fileNumber}`;
+  }
+
   addChildNode(childBone: string, parentBone: string): this {
-    const childName = childBone.includes(':') ? childBone : `${childBone}:${this.fileNumber}`;
-    const parentName = parentBone.includes(':') ? parentBone : `${parentBone}:${this.fileNumber}`;
+    const childName = this.sanitizeRef(childBone);
+    const parentName = this.sanitizeRef(parentBone);
 
     if (
       this.getChildrenLinks().some(
@@ -73,8 +84,8 @@ export class FigureNode extends PoserNode {
   }
 
   addWeldNode(childBone: string, parentBone: string): this {
-    const childName = childBone.includes(':') ? childBone : `${childBone}:${this.fileNumber}`;
-    const parentName = parentBone.includes(':') ? parentBone : `${parentBone}:${this.fileNumber}`;
+    const childName = this.sanitizeRef(childBone);
+    const parentName = this.sanitizeRef(parentBone);
 
     if (
       this.getWeldLinks().some(

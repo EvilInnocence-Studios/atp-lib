@@ -80,29 +80,36 @@ export class ChannelsNode extends PoserNode {
       options?.parentActorFull ??
       (typeof parentAny?.getParent === 'function' ? parentAny.getParent() : null) ??
       `BODY:${fileNumber}`;
+    const sanitizeRef = (ref: string): string => {
+      const trimmed = ref.trim();
+      const colonIdx = trimmed.lastIndexOf(':');
+      if (colonIdx !== -1) {
+        return `${trimmed.slice(0, colonIdx).trim().replace(/\s+/g, '_')}:${trimmed.slice(colonIdx + 1).trim()}`;
+      }
+      return `${trimmed.replace(/\s+/g, '_')}:${fileNumber}`;
+    };
     const parentActorFull =
       rawParent === 'UNIVERSE' || rawParent.startsWith('NONE')
         ? `BODY:${fileNumber}`
-        : rawParent.includes(':')
-        ? rawParent
-        : `${rawParent}:${fileNumber}`;
+        : sanitizeRef(rawParent);
     const rotateOrder =
       options?.rotateOrder ??
       (typeof parentAny?.getRotateOrder === 'function' ? parentAny.getRotateOrder() : null) ??
       undefined;
 
-    // Preserve any existing morphs, master dials, or child-deformer channels
+    // Preserve any existing morphs, master dials, or parent-side child-deformer channels
     const preservedMorphs = this.children.filter((c) => c instanceof TargetGeomNode);
     const preservedMasterDials = this.children.filter((c) => c.name.startsWith('valueParm '));
     const preservedChildDeformers = this.children.filter((c) => {
       const parts = c.name.trim().split(/\s+/);
       if (parts.length < 2) return false;
-      const [chType, chName] = parts;
-      if (chType.startsWith('twist') && !chName.startsWith('twist')) return true;
-      if (chType.startsWith('joint') && !chName.startsWith('joint')) return true;
-      if (chType.startsWith('smoothScale')) {
-        const parentBase = parentActorFull.split(':')[0];
-        if (!chName.startsWith(`${parentBase}_smoo`)) return true;
+      const [chType] = parts;
+      if (
+        chType.startsWith('twist') ||
+        chType.startsWith('joint') ||
+        chType.startsWith('smoothScale')
+      ) {
+        return c.children.some((sc) => sc.name.trim() === 'flipped');
       }
       return false;
     });
@@ -146,7 +153,7 @@ export class ChannelsNode extends PoserNode {
       this.children.push(d);
     }
 
-    // 1. Pre-rotation Joint Origin OffsetA channels (+origin)
+    // 1. Pre-rotation Joint Origin OffsetA channels (+origin, static key k 0 0)
     this.children.push(
       new JointNode(this, 'zOffsetA', 'zOffset', {
         displayName: 'zOffset',
@@ -157,7 +164,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: origin.z,
+        keyValue: 0,
         staticValue: origin.z,
       })
     );
@@ -171,7 +178,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: origin.y,
+        keyValue: 0,
         staticValue: origin.y,
       })
     );
@@ -185,7 +192,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: origin.x,
+        keyValue: 0,
         staticValue: origin.x,
       })
     );
@@ -250,50 +257,24 @@ export class ChannelsNode extends PoserNode {
       })
     );
 
-    // 3. Self Joint Deformation channels for non-BODY bones
-    if (!isBody) {
-      const parentBase = parentActorFull.split(':')[0];
+    // 3. Self Joint Deformation channels ONLY for bones whose parent is a deformable bone (not BODY or UNIVERSE)
+    const parentBase = parentActorFull.split(':')[0];
+    const hasDeformableParent = !isBody && parentBase !== 'BODY' && parentBase !== 'UNIVERSE';
+    if (hasDeformableParent) {
       const A1 = axis1.toUpperCase() as 'X' | 'Y' | 'Z';
-      const A2 = axis2.toUpperCase() as 'X' | 'Y' | 'Z';
-      const A3 = axis3.toUpperCase() as 'X' | 'Y' | 'Z';
 
       this.children.push(
-        this.buildDeformerChannel(
-          `joint${A2}` as JointChannelType,
-          `joint${axis2}`,
-          `joint${axis2}`,
-          parentActorFull,
-          origin,
-          endPoint,
-          false
-        )
+        this.buildJointChannel(axis2, `joint${axis2}`, parentActorFull, origin, false)
       );
       this.children.push(
-        this.buildDeformerChannel(
-          `joint${A3}` as JointChannelType,
-          `joint${axis3}`,
-          `joint${axis3}`,
-          parentActorFull,
-          origin,
-          endPoint,
-          false
-        )
+        this.buildJointChannel(axis3, `joint${axis3}`, parentActorFull, origin, false)
       );
       this.children.push(
-        this.buildDeformerChannel(
-          `twist${A1}` as JointChannelType,
-          `twist${axis1}`,
-          `twist${axis1}`,
-          parentActorFull,
-          origin,
-          endPoint,
-          true
-        )
+        this.buildTwistChannel(axis1, `twist${axis1}`, parentActorFull, origin, endPoint, false)
       );
       this.children.push(
-        this.buildDeformerChannel(
-          `smoothScale${A1}` as JointChannelType,
-          `${parentBase}_smoo${A1}`,
+        this.buildSmoothScaleChannel(
+          axis1,
           `${parentBase}_smoo${A1}`,
           parentActorFull,
           origin,
@@ -331,7 +312,7 @@ export class ChannelsNode extends PoserNode {
       );
     }
 
-    // 5. Post-rotation Joint Origin OffsetB channels (-origin)
+    // 5. Post-rotation Joint Origin OffsetB channels (-origin, static key k 0 0)
     this.children.push(
       new JointNode(this, 'xOffsetB', 'xTranB', {
         displayName: 'xTranB',
@@ -342,7 +323,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: -origin.x,
+        keyValue: 0,
         staticValue: -origin.x,
       })
     );
@@ -356,7 +337,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: -origin.y,
+        keyValue: 0,
         staticValue: -origin.y,
       })
     );
@@ -370,7 +351,7 @@ export class ChannelsNode extends PoserNode {
         max: 100000,
         trackingScale: 0.004,
         staticKey: 1,
-        keyValue: -origin.z,
+        keyValue: 0,
         staticValue: -origin.z,
       })
     );
@@ -432,10 +413,15 @@ export class ChannelsNode extends PoserNode {
     fileNumber: number = 1,
     childRotateOrder?: string | null
   ): void {
-    const childBase = childBoneName.split(':')[0];
+    const parentAny = this.parent as unknown as { actorName?: string } | null;
+    if (parentAny?.actorName === 'BODY') {
+      return;
+    }
+
+    const childBase = childBoneName.split(':')[0].trim().replace(/\s+/g, '_');
     const childFull = childBoneName.includes(':')
-      ? childBoneName
-      : `${childBoneName}:${fileNumber}`;
+      ? `${childBase}:${childBoneName.split(':')[1].trim()}`
+      : `${childBase}:${fileNumber}`;
 
     // Avoid duplicating if already added for this child
     const existingPrefix = `${childBase}_twist`;
@@ -449,45 +435,37 @@ export class ChannelsNode extends PoserNode {
       childRotateOrder
     );
     const A1 = axis1.toUpperCase() as 'X' | 'Y' | 'Z';
-    const A2 = axis2.toUpperCase() as 'X' | 'Y' | 'Z';
-    const A3 = axis3.toUpperCase() as 'X' | 'Y' | 'Z';
 
     const deformers: JointNode[] = [
-      this.buildDeformerChannel(
-        `twist${A1}` as JointChannelType,
-        `${childBase}_twist${axis1}`,
+      this.buildTwistChannel(
+        axis1,
         `${childBase}_twist${axis1}`,
         childFull,
         childOrigin,
         childEndPoint,
         true
       ),
-      this.buildDeformerChannel(
-        `joint${A2}` as JointChannelType,
-        `${childBase}_joint${axis2}`,
+      this.buildJointChannel(
+        axis2,
         `${childBase}_joint${axis2}`,
         childFull,
         childOrigin,
-        childEndPoint,
-        false
+        true
       ),
-      this.buildDeformerChannel(
-        `joint${A3}` as JointChannelType,
-        `${childBase}_joint${axis3}`,
+      this.buildJointChannel(
+        axis3,
         `${childBase}_joint${axis3}`,
         childFull,
         childOrigin,
-        childEndPoint,
-        false
+        true
       ),
-      this.buildDeformerChannel(
-        `smoothScale${A1}` as JointChannelType,
-        `${childBase}_smoo${A1}`,
+      this.buildSmoothScaleChannel(
+        axis1,
         `${childBase}_smoo${A1}`,
         childFull,
         childOrigin,
         childEndPoint,
-        false
+        true
       ),
     ];
 
@@ -500,17 +478,16 @@ export class ChannelsNode extends PoserNode {
     }
   }
 
-  private buildDeformerChannel(
-    channelType: JointChannelType,
+  private buildJointChannel(
+    axis: AxisChar,
     channelName: string,
-    displayName: string,
     otherActorFull: string,
     origin: Vector3,
-    endPoint: Vector3,
-    isTwist: boolean
+    isParentSide: boolean
   ): JointNode {
-    const jn = new JointNode(this, channelType, channelName, {
-      displayName,
+    const A = axis.toUpperCase() as 'X' | 'Y' | 'Z';
+    const jn = new JointNode(this, `joint${A}` as JointChannelType, channelName, {
+      displayName: channelName,
       initValue: 0,
       hidden: 1,
       forceLimits: 0,
@@ -528,29 +505,113 @@ export class ChannelsNode extends PoserNode {
     };
 
     addProp('algorithm 0');
+    addProp('angles -45 -135 -225 45');
     addProp(`otherActor ${otherActorFull}`);
     addProp('matrixActor NULL');
     addProp(`center ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`);
-
-    if (isTwist) {
-      addProp(`startPt ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`);
-      addProp(`endPt ${endPoint.x.toFixed(6)} ${endPoint.y.toFixed(6)} ${endPoint.z.toFixed(6)}`);
+    addProp('algorithm 0');
+    if (isParentSide) {
       addProp('flipped');
-      addProp('calcWeights');
-    } else if (channelType.startsWith('joint')) {
-      addProp('doBulge 0');
-      addProp('posBulgeLeft 0');
-      addProp('posBulgeRight 0');
-      addProp('negBulgeLeft 0');
-      addProp('negBulgeRight 0');
-      addProp('jointMult 1');
-      addProp('calcWeights');
-    } else {
-      // smoothScale
-      addProp(`startPt ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`);
-      addProp(`endPt ${endPoint.x.toFixed(6)} ${endPoint.y.toFixed(6)} ${endPoint.z.toFixed(6)}`);
-      addProp('calcWeights');
+      addProp(`primaryParm joint${axis}`);
     }
+    addProp('doBulge 0');
+    addProp('posBulgeLeft 0');
+    addProp('posBulgeRight 0');
+    addProp('negBulgeLeft 0');
+    addProp('negBulgeRight 0');
+    addProp('jointMult 1');
+    addProp('calcWeights');
+
+    return jn;
+  }
+
+  private buildTwistChannel(
+    axis: AxisChar,
+    channelName: string,
+    otherActorFull: string,
+    origin: Vector3,
+    endPoint: Vector3,
+    isParentSide: boolean
+  ): JointNode {
+    const A = axis.toUpperCase() as 'X' | 'Y' | 'Z';
+    const jn = new JointNode(this, `twist${A}` as JointChannelType, channelName, {
+      displayName: channelName,
+      initValue: 0,
+      hidden: 1,
+      forceLimits: 0,
+      min: -100000,
+      max: 100000,
+      trackingScale: 1,
+      staticKey: 0,
+      keyValue: 0,
+    });
+
+    const addProp = (text: string) => {
+      const p = new PoserNode(jn, text);
+      p.hasChildrenBlock = false;
+      jn.children.push(p);
+    };
+
+    const startScalar = axis === 'x' ? origin.x : axis === 'y' ? origin.y : origin.z;
+    const endScalar = axis === 'x' ? endPoint.x : axis === 'y' ? endPoint.y : endPoint.z;
+
+    addProp('algorithm 0');
+    addProp(`otherActor ${otherActorFull}`);
+    addProp('matrixActor NULL');
+    addProp(`center ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`);
+    addProp('algorithm 0');
+    addProp(`startPt ${startScalar.toFixed(6)}`);
+    addProp(`endPt ${endScalar.toFixed(6)}`);
+    if (isParentSide) {
+      addProp('flipped');
+      addProp(`primaryParm twist${axis}`);
+    }
+    addProp('calcWeights');
+
+    return jn;
+  }
+
+  private buildSmoothScaleChannel(
+    axis: AxisChar,
+    channelName: string,
+    otherActorFull: string,
+    origin: Vector3,
+    endPoint: Vector3,
+    isParentSide: boolean
+  ): JointNode {
+    const A = axis.toUpperCase() as 'X' | 'Y' | 'Z';
+    const jn = new JointNode(this, `smoothScale${A}` as JointChannelType, channelName, {
+      displayName: channelName,
+      initValue: 0,
+      hidden: 1,
+      forceLimits: 0,
+      min: -100000,
+      max: 100000,
+      trackingScale: 1,
+      staticKey: 0,
+      keyValue: 0,
+    });
+
+    const addProp = (text: string) => {
+      const p = new PoserNode(jn, text);
+      p.hasChildrenBlock = false;
+      jn.children.push(p);
+    };
+
+    const delta =
+      axis === 'x'
+        ? endPoint.x - origin.x
+        : axis === 'y'
+        ? endPoint.y - origin.y
+        : endPoint.z - origin.z;
+    const zones = delta >= 0 ? '0 0.1 99 100' : '-100 -99 -0.1 0';
+
+    addProp(`smoothZones ${zones}`);
+    addProp(`otherActor ${otherActorFull}`);
+    if (isParentSide) {
+      addProp('flipped');
+    }
+    addProp('calcWeights');
 
     return jn;
   }
@@ -568,8 +629,8 @@ export class ChannelsNode extends PoserNode {
       if (staticValNode) staticValNode.name = `staticValue ${val}`;
       const keysNode = ch.children.find((c) => c.name === 'keys');
       if (keysNode) {
-        const kNode = keysNode.children.find((c) => c.name.startsWith('k 0 '));
-        if (kNode) kNode.name = `k 0 ${val}`;
+        const kNode = keysNode.children.find((c) => c.name.trim().startsWith('k '));
+        if (kNode) kNode.name = 'k  0  0';
       }
     };
 
@@ -581,28 +642,47 @@ export class ChannelsNode extends PoserNode {
     updateOffsetChannel('yOffsetB ', -origin.y);
     updateOffsetChannel('zOffsetB ', -origin.z);
 
-    // Update self deformer channels (jointx/y/z, twistx/y/z, <parent>_smoo*)
+    // Update self deformer channels (those without 'flipped')
     for (const ch of this.children) {
       const parts = ch.name.trim().split(/\s+/);
       if (parts.length < 2) continue;
-      const [chType, chName] = parts;
-      const isSelfDeformer =
-        (chType.startsWith('joint') && chName.startsWith('joint')) ||
-        (chType.startsWith('twist') && chName.startsWith('twist')) ||
+      const [chType] = parts;
+      const isDeformer =
+        chType.startsWith('joint') ||
+        chType.startsWith('twist') ||
         chType.startsWith('smoothScale');
-      if (!isSelfDeformer) continue;
+      if (!isDeformer) continue;
+      if (ch.children.some((sc) => sc.name.trim() === 'flipped')) continue;
 
       const centerNode = ch.children.find((c) => c.name.startsWith('center '));
       if (centerNode) {
         centerNode.name = `center ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`;
       }
-      const startNode = ch.children.find((c) => c.name.startsWith('startPt '));
-      if (startNode) {
-        startNode.name = `startPt ${origin.x.toFixed(6)} ${origin.y.toFixed(6)} ${origin.z.toFixed(6)}`;
-      }
-      const endNode = ch.children.find((c) => c.name.startsWith('endPt '));
-      if (endNode) {
-        endNode.name = `endPt ${endPoint.x.toFixed(6)} ${endPoint.y.toFixed(6)} ${endPoint.z.toFixed(6)}`;
+      if (chType.startsWith('twist')) {
+        const axis = chType.slice(-1).toLowerCase() as AxisChar;
+        const startScalar = axis === 'x' ? origin.x : axis === 'y' ? origin.y : origin.z;
+        const endScalar = axis === 'x' ? endPoint.x : axis === 'y' ? endPoint.y : endPoint.z;
+        const startNode = ch.children.find((c) => c.name.startsWith('startPt '));
+        if (startNode) {
+          startNode.name = `startPt ${startScalar.toFixed(6)}`;
+        }
+        const endNode = ch.children.find((c) => c.name.startsWith('endPt '));
+        if (endNode) {
+          endNode.name = `endPt ${endScalar.toFixed(6)}`;
+        }
+      } else if (chType.startsWith('smoothScale')) {
+        const axis = chType.slice(-1).toLowerCase() as AxisChar;
+        const delta =
+          axis === 'x'
+            ? endPoint.x - origin.x
+            : axis === 'y'
+            ? endPoint.y - origin.y
+            : endPoint.z - origin.z;
+        const zones = delta >= 0 ? '0 0.1 99 100' : '-100 -99 -0.1 0';
+        const zonesNode = ch.children.find((c) => c.name.startsWith('smoothZones '));
+        if (zonesNode) {
+          zonesNode.name = `smoothZones ${zones}`;
+        }
       }
     }
   }
@@ -806,10 +886,13 @@ export class ChannelsNode extends PoserNode {
       this.children.push(channel);
     }
 
+    const cleanMaster = masterActor.trim();
     const actorStr =
-      masterActor.includes(':') || masterActor === '_SELF_' || masterActor === 'Figure'
-        ? masterActor
-        : `${masterActor}:1`;
+      cleanMaster === '_SELF_' || cleanMaster === 'Figure'
+        ? cleanMaster
+        : cleanMaster.includes(':')
+        ? `${cleanMaster.split(':')[0].trim().replace(/\s+/g, '_')}:${cleanMaster.split(':')[1].trim()}`
+        : `${cleanMaster.replace(/\s+/g, '_')}:1`;
 
     const opNode = new PoserNode(channel, 'valueOpDeltaAdd');
     opNode.hasChildrenBlock = false;

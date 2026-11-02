@@ -80,6 +80,36 @@ describe('CR2 Validator (validateCr2)', () => {
     expect(warnCodes.has('C4.3_ERC_SELF_SYNTAX')).toBe(true);
   });
 
+  it('should detect all 6 Poser crash defects in Test_Ponytail_10_31.cr2', async () => {
+    const crashPath = path.resolve(__dirname, 'fixtures/Test_Ponytail_10_31.cr2');
+    const content = await fs.readFile(crashPath, 'utf-8');
+
+    const res = validateCr2(content);
+    expect(res.valid).toBe(false);
+
+    const codes = new Set(res.errors.map((e) => e.code));
+
+    // Defect #1: Spaces in internal actor/group names & truncated 'otherActor Ponytail:1'
+    expect(codes.has('C1.3_WHITESPACE_IN_ACTOR_NAME')).toBe(true);
+    expect(codes.has('C4.8_UNKNOWN_OTHER_ACTOR')).toBe(true);
+
+    // Defect #2: Joint deformers referencing 'otherActor BODY:1'
+    expect(codes.has('C4.8_DEFORMER_REFERENCES_BODY')).toBe(true);
+
+    // Defect #3: 3-float startPt/endPt in twist* and invalid center/startPt/endPt in smoothScale*
+    expect(codes.has('C4.9_INVALID_TWIST_ENDPOINTS')).toBe(true);
+    expect(codes.has('C4.10_INVALID_SMOOTHSCALE_PROPS')).toBe(true);
+
+    // Defect #4: Missing angles in joint* channels
+    expect(codes.has('C4.11_INVALID_JOINT_PARAMS')).toBe(true);
+
+    // Defect #5: Incomplete shaderTree missing PoserSurface root node and parmR/G/B/node
+    expect(codes.has('C6.3_INVALID_SHADERTREE')).toBe(true);
+
+    // Defect #6: Non-zero k 0 <val> in static *OffsetA / *OffsetB channels
+    expect(codes.has('C4.6_NONZERO_STATIC_OFFSET_KEY')).toBe(true);
+  });
+
   it('should catch unbalanced braces, empty root, and edge-case material/figure errors', () => {
     const unbalanced = validateCr2('{\r\n\tversion\r\n\t{\r\n\t\tnumber 7\r\n');
     expect(unbalanced.valid).toBe(false);
@@ -185,9 +215,9 @@ describe('CR2 Validator (validateCr2)', () => {
     });
     assertValid(builder);
 
-    // Step 4: Add strand bone chain with sphereFalloff
+    // Step 4: Add strand bone chain WITH SPACES in names to verify automatic sanitization & valid deformers
     builder.addBone({
-      name: 'Ponytail_1_1',
+      name: 'Ponytail 1_1',
       parentName: 'head',
       origin: [0, 1.547, -0.029],
       endPoint: [0.056, 1.481, -0.06],
@@ -203,8 +233,8 @@ describe('CR2 Validator (validateCr2)', () => {
     assertValid(builder);
 
     builder.addBone({
-      name: 'Ponytail_1_2',
-      parentName: 'Ponytail_1_1',
+      name: 'Ponytail 1_2',
+      parentName: 'Ponytail 1_1',
       origin: [0.056, 1.481, -0.06],
       endPoint: [0.088, 1.385, -0.068],
       rotateOrder: 'zyx',
@@ -218,12 +248,12 @@ describe('CR2 Validator (validateCr2)', () => {
     });
     assertValid(builder);
 
-    // Step 5: Add ERC master dial and slave links
+    // Step 5: Add ERC master dial and slave links (lookup works with or without spaces)
     builder.addMasterDial('head', 'Ponytail_Curl', 'Curl (Ponytail)', -100, 100, 0.02);
     assertValid(builder);
 
-    builder.addSlaveLink('Ponytail_1_1', 'xrot', 'head:1', 'Ponytail_Curl', 0.85);
-    builder.addSlaveLink('Ponytail_1_2', 'xrot', 'head:1', 'Ponytail_Curl', 1.0);
+    builder.addSlaveLink('Ponytail 1_1', 'xrot', 'head:1', 'Ponytail_Curl', 0.85);
+    builder.addSlaveLink('Ponytail 1_2', 'xrot', 'head:1', 'Ponytail_Curl', 1.0);
     assertValid(builder);
 
     // Step 6: Add morph deltas
