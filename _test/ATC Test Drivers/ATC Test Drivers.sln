@@ -1,0 +1,29 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 10.00
+# Visual Studio 2008
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "XD Transformer", "XD Transformer\XD Transformer.vcproj", "{BA77D61A-4B5E-4E37-8BAB-88396CACBD8F}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Poser File Loading and Saving", "Poser File Loading and Saving\Poser File Loading and Saving.vcproj", "{D2612CCE-2B6A-4929-9770-AC9F566AD8F6}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Win32 = Debug|Win32
+		Release|Win32 = Release|Win32
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BA77D61A-4B5E-4E37-8BAB-88396CACBD8F}.Debug|Win32.ActiveCfg = Debug|Win32
+		{BA77D61A-4B5E-4E37-8BAB-88396CACBD8F}.Debug|Win32.Build.0 = Debug|Win32
+		{BA77D61A-4B5E-4E37-8BAB-88396CACBD8F}.Release|Win32.ActiveCfg = Release|Win32
+		{BA77D61A-4B5E-4E37-8BAB-88396CACBD8F}.Release|Win32.Build.0 = Release|Win32
+		{D2612CCE-2B6A-4929-9770-AC9F566AD8F6}.Debug|Win32.ActiveCfg = Debug|Win32
+		{D2612CCE-2B6A-4929-9770-AC9F566AD8F6}.Debug|Win32.Build.0 = Debug|Win32
+		{D2612CCE-2B6A-4929-9770-AC9F566AD8F6}.Release|Win32.ActiveCfg = Release|Win32
+		{D2612CCE-2B6A-4929-9770-AC9F566AD8F6}.Release|Win32.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		AMDCaProjectFile = K:\Programming\lib\atc\_test\ATC Test Drivers\CodeAnalyst\ATC Test Drivers.caw
+	EndGlobalSection
+EndGlobal

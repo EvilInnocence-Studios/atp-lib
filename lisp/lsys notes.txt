@@ -1,0 +1,122 @@
+(element leaf
+	(set h 8)
+	(set r (* parent.r 4))
+	(set s 2)
+	(shape cylinder)
+)
+
+leaf:
+	push 8
+	push h
+	set
+	...
+	push cylinder
+	shape
+end leaf:
+
+(element shoot
+	(set h 1)
+	(set z h)
+	(set r (* parent.r 0.95))
+	(set angle (+ parent.angle (* 3.14 (/ 2 3))))
+	(set rotate 0)
+	(set bend 0)
+	(set temp (bendDown 0.1))
+	(set rotate (rotateDown 0.1))
+	(set bend temp)
+	(shape spline)
+	(rule (= isNode 1) shoot)
+	(rule (< level 20) shoot
+		(set level (+ parent.level 1))
+	)
+	(rule (< level 20) leaf
+		(set bend 0.4)
+		(set rotate parent.angle)
+		(set twist parent.angle)
+	)
+)
+
+shoot:
+	push 1
+	push h
+	set
+	...
+	push spline
+	shape
+	push 1
+	push isNode
+	=
+	push endrule1
+	jnz
+	push shoot
+	createChild
+	endCreateChild
+endrule1:
+	push 20
+	push level
+	<
+	push endrule2
+	jnz
+	push shoot
+	createChild
+	push 1
+	push parent.level
+	+
+	push level
+	set
+	endCreateChild
+endrule2:
+	...
+end shoot:
+
+(element branch
+	(set level (+ parent.level 1))
+	(set h 3)
+	(set z h)
+	(set r (* parent.r 0.95))
+	(set bend (rand 0.2))
+	(set rotate (rand 6.28))
+	(set temp (bendDown (* 0.0025 level)))
+	(set rotate (rotateDown (* 0.0025 level)))
+	(set bend temp)
+	(set angle (+ parent.angle (* 3.14 (/ 2 3))))
+	(shape spline)
+	(rule (= isNode 1) branch)
+	(rule (> r 0.1) branch)
+	(rule (&& (> r 0.1) (< (rand 1) 0.5)) shoot
+		(set bend 0.8)
+		(set rotate parent.angle)
+		(set r (min 0.1 parent.r)
+		(set level 0)
+		(set isNode 1)
+		(shape cylinder)
+	)
+)
+
+(element lsystem
+	(set r 4)
+	(set s 4)
+	(rule true trunk)
+)
+
+(element trunk
+	(set h 3)
+	(set z h)
+	(set r (* parent.r 0.95))
+	(set bend (rand 0.2))
+	(set rotate (rand 6.28))
+	(set temp (bendUp 0.05))
+	(set rotate (rotateUp 0.05))
+	(set bend temp)
+	(set angle (+ parent.angle (* 3.14 (/ 2 3))))
+	(shape spline)
+	(rule (> r 0.1) trunk)
+	(rule (&& (> r 0.1) (&& (< (rand 1) 0.75) (< r 2.5))) branch
+		(set bend 0.4)
+		(set rotate parent.angle)
+		(set r (min 1, parent.r))
+		(set level 0)
+		(set isNode 1)
+		(shape cylinder)
+	)
+)

@@ -1,0 +1,32 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 10.00
+# Visual Studio 2008
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Geometry", "Geometry\Geometry.vcproj", "{FBF13574-4010-439F-AF5A-707DD934CF90}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Algorithms", "Algorithms\Algorithms.vcproj", "{49B7F8BA-CB21-4823-A736-EBF9964BE139}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Poser", "Poser\Poser.vcproj", "{45E73444-38BF-4039-BFF3-E356B6252AD6}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Win32 = Debug|Win32
+		Release|Win32 = Release|Win32
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FBF13574-4010-439F-AF5A-707DD934CF90}.Debug|Win32.ActiveCfg = Debug|Win32
+		{FBF13574-4010-439F-AF5A-707DD934CF90}.Debug|Win32.Build.0 = Debug|Win32
+		{FBF13574-4010-439F-AF5A-707DD934CF90}.Release|Win32.ActiveCfg = Release|Win32
+		{FBF13574-4010-439F-AF5A-707DD934CF90}.Release|Win32.Build.0 = Release|Win32
+		{49B7F8BA-CB21-4823-A736-EBF9964BE139}.Debug|Win32.ActiveCfg = Debug|Win32
+		{49B7F8BA-CB21-4823-A736-EBF9964BE139}.Debug|Win32.Build.0 = Debug|Win32
+		{49B7F8BA-CB21-4823-A736-EBF9964BE139}.Release|Win32.ActiveCfg = Release|Win32
+		{49B7F8BA-CB21-4823-A736-EBF9964BE139}.Release|Win32.Build.0 = Release|Win32
+		{45E73444-38BF-4039-BFF3-E356B6252AD6}.Debug|Win32.ActiveCfg = Debug|Win32
+		{45E73444-38BF-4039-BFF3-E356B6252AD6}.Debug|Win32.Build.0 = Debug|Win32
+		{45E73444-38BF-4039-BFF3-E356B6252AD6}.Release|Win32.ActiveCfg = Release|Win32
+		{45E73444-38BF-4039-BFF3-E356B6252AD6}.Release|Win32.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

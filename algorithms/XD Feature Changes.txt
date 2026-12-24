@@ -1,0 +1,53 @@
+ XD 3 Current Features
+=======================
+Clothing conversion
+	include hhf
+	poke through fix
+	with/without skirt bone handles
+	weld clothing after conversion
+	quality settings (low, med, high)
+	adjustable fix morphs
+	regrouping
+	save influences
+	faster influence algorithm
+Cr2 creation
+	with/without skirt bones
+	turn off spherical falloff zones
+	transfer morphs from original
+		ability to choose morphs
+	transfer materials
+Morphs
+	add FBMs to any clothing
+		ability to choose morphs
+	add fix morphs to any clothing
+	add JCMs to clothing
+Batch processing
+Misc
+	select multiple runtimes
+	output file saving options
+		obj or obj+cr2
+		obj, cr2 file locations
+	
+ XD 4 changes
+==============
+Clothing conversion
+	rigid group handling
+	much faster algorithm
+	no more need to save influences
+	no more need for faster algorithm option
+	better hhf, skirt conversion options
+		mesh updates
+	quality settings removed
+		replaced with advanced falloff and numPoints settings
+Cr2 creation
+	handle ALL Poser file types
+	optimize backend so don't need so many template cr2 files
+	saved with correct Poser file paths
+Morphs
+	same options, but should be separate program
+Batch processing
+	remove batch processing
+		replace with visible process queue
+Misc
+	no more need to select runtimes, detected automatically
+	automatic program updates

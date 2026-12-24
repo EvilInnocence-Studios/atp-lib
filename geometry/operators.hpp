@@ -1,0 +1,5 @@
+#include "operators/transformer.hpp"
+#include "operators/relaxer.hpp"
+#include "operators/ffd.hpp"
+#include "operators/welder.hpp"
+#include "operators/rigid_morpher.hpp"

@@ -1,0 +1,6 @@
+#include "objects/object.hpp"
+#include "objects/plane.hpp"
+#include "objects/grid.hpp"
+#include "objects/spline.hpp"
+#include "objects/box.hpp"
+#include "objects/heightmap.hpp"

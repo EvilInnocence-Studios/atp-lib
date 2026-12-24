@@ -1,0 +1,8 @@
+[package]
+name = "atp-geometry"
+version = "1.2.0"
+edition = "2024"
+license = "MIT"
+description = "General-purpose 3D spatial math, polygon mesh data structures, and streaming Wavefront OBJ/MTL reader and writer"
+
+[dependencies]

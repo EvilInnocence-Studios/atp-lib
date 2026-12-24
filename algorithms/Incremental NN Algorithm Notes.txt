@@ -1,0 +1,40 @@
+class INN
+{
+	Queue queue;
+	KDTree root;
+
+	INN::INN(KdTree node)
+	{
+		root = node;
+		this->clear();
+	}
+
+	void INN::clear()
+	{
+		queue.clear();
+		queue.insert(root,0.0);  //Distance doesn't matter since this node will be extracted immediately
+	}
+
+	Point next(Point query)
+	{
+		while(!queue.empty())
+		{
+			KDTree node = queue.get();
+
+			if(node.isLeaf())
+			{
+				return node.point;
+			}
+			else
+			{
+				foreach(node.children as subNode)
+				{
+					queue.insert(subNode,subNode.distanceTo(query));
+				}
+			}
+		}
+
+		return null;
+	}
+}
+

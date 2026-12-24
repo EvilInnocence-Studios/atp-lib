@@ -1,0 +1,9 @@
+[package]
+name = "atp-poser"
+version = "1.2.2"
+edition = "2024"
+license = "MIT"
+description = "Poser CR2/PP2/PZ3 arena-backed AST parser, serializer, character rigging model, fluent figure builder, and validator"
+
+[dependencies]
+atp-geometry = { path = "../atp-geometry" }

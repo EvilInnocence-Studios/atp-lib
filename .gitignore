@@ -1,4 +1,51 @@
-node_modules
-release
-packages/poser/dist
-packages/geometry/dist
+# Version control & OS
+.svn/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors & IDEs
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.ncb
+*.sdf
+*.opensdf
+*.aps
+ipch/
+
+# Rust (!rust)
+\!rust/target/
+**/*.rs.bk
+
+# TypeScript (!typescript)
+\!typescript/node_modules/
+\!typescript/**/node_modules/
+\!typescript/release/
+\!typescript/packages/*/dist/
+\!typescript/coverage/
+*.tsbuildinfo
+
+# Legacy C++ / Visual Studio build outputs
+Debug/
+Release/
+x64/
+Win32/
+*.obj
+*.pdb
+*.ilk
+*.pch
+*.idb
+*.tlog
+*.log
+*.exe
+*.dll
+*.lib
+*.exp
+
+# Keep Wavefront .obj 3D mesh test fixtures
+!\!testFixtures/**/*.obj

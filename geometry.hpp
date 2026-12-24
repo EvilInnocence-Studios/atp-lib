@@ -1,0 +1,5 @@
+#include "geometry/mesh/mesh.hpp"
+#include "geometry/diff.hpp"
+#include "geometry/file formats/wavefront.hpp"
+#include "geometry/objects.hpp"
+#include "geometry/operators.hpp"

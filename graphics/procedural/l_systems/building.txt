@@ -1,0 +1,24 @@
+ Procedural Building Algorithm 1
+=================================
+Axiom:
+	building(x,y,z)
+	
+Rules:
+	building	-> (front, wall, wall, wall, roof)
+	floor		-> (wall, wall, wall, wall, roof)
+	wing		-> (wall, wall, wall, roof)
+	front		-> (entrance, n x wall)
+	wall		-> n x facade
+				-> wing (if floor == 1)
+	entrance	-> (door, landing)
+	roof		-> floor (if adjacent roofs do not have floors)
+				-> =ROOF=
+	facade		-> window
+				-> =WALL=
+	door		-> =DOOR=
+	landing		-> =STAIRS=
+				-> =PORCH=
+				-> =DECK= (if at least one adjacent wall is not a wing)
+	window		-> =WINDOW=
+				-> =BALCONY=
+	

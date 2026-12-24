@@ -1,0 +1,35 @@
+ Things that make assemblies and libraries incompatible
+========================================================
+debug vs. release runtime library settings
+clr settings (no clr, /clr, /clr-pure, etc.)
+
+ Things to change when setting up a Boost/CLR application
+==========================================================
+Change CLR support from /clrpure to /clr
+Add in ATC lib directories (will be different for each build configuration
+
+ Setting up a static lib/dll project
+=====================================
+Setup Debug / Debug - CLR / Release / Release - CLR configurations
+Setup include directories
+Set CLR flags on proper configurations
+Setup correct additional lib directories
+
+ Image Magick
+==============
+Need to add:  #pragma comment(lib,"CORE_RL_Magick++_.lib"); (at least in console apps)
+
+Must use Multi-threaded DLL
+
+WIN32 preprocessor directive causes many warnings that do not appear to affect functionality
+
+ Other Notes
+=============
+VC managed classes (like forms) can only have pointer member variables to unmanaged classes.
+
+CLR applications must be compiled with /clr rather than /clrpure in order to use Boost.
+
+Boost libraries must be dynamically linked in order to use with CLR applications.
+
+BOOST_ALL_DYN_LINK should be used in all code.
+

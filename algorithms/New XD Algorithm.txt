@@ -1,0 +1,29 @@
+ Work needed
+=============
+Setup data files
+May need to redetermine fix morphs for all figures
+Add skirt and non-tight breast transform meshes
+
+ Data file setup
+=================
+Pre-setup and serialize source->intermediate transforms (1 file)
+Pre-setup and serialize intermediate->(target+fix morphs) transforms (2 files, one for each intermediate figure)
+ 
+ New XD Algorithm
+==================
+Unserialize source->intermediate transformer
+Unserialize intermediate->(target+fix morphs) transform
+	
+Load clothing object
+	async when clothing object changes
+	
+Analyze elements
+Determine/read list of rigid groups
+CONVERT rigid groups
+Recalculate rigid group locations rigidly
+Add source rigid groups to base transform mesh
+	also re-build kd-tree
+Add target rigid groups to target transform mesh
+CONVERT non-rigid groups
+Save converted object
+Save converted cr2 file

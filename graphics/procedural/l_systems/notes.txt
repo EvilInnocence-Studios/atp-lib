@@ -1,0 +1,66 @@
+ Need to add geometry handling to node creators
+================================================
+ex: newBranch(this.h = 40,this.twist = 2.0)=cylinder;
+
+ Geometry Generation
+=====================
+Simple primitives
+	null()
+	sphere(r)
+	block(l,w,h)
+	cylinder(h,r)
+	cone(h,r)
+	square(l,w)
+	triangle(x1,x2,y2)
+	
+Transformed primitive
+	splineSegment(r1,r2,h,twist,tip,rotate)
+		cylinder but use parent's r for base radius, and don't transform base vertices
+		
+Custom primitives
+	Allow geometry rules:
+		#plane(file_name.obj);
+	
+ Tree notes
+============
+Use cylinders for first segment, splineSegments for subsequent nodes at the same level, and cones for endcap nodes.
+
+
+ Tree Rules: creates meandering twigs which occasionally branch
+================================================================
+branch(
+	this.h = 1,
+	this.radius = parent.radius * 0.75,
+	this.tip = 1.57 - rand[0.4],
+	this.twist = rand[6.28],
+	this.rotate = rand[6.28]
+)=cylinder;
+
+branch
+
+trunk(
+	this.h = 1,
+	this.radius = parent.radius * 0.95,
+	this.twist = rand[-0.1,0.1],
+	this.tip = rand[-0.1,0.1],
+	this.rotate = rand[-0.1,0.1]
+)=spline;
+
+tip(
+	this.h = 1
+)=cone;
+
+lsystem =>
+	branch(
+		this.radius = 1,
+		this.tip = 0,
+		this.twist = 0,
+		this.rotate = 0
+	);
+
+branch => trunk;
+
+trunk =>
+	{this.radius > 0.1 ? trunk : tip},
+	{rand[] > 0.95 ? branch};
+	
