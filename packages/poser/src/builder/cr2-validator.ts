@@ -763,7 +763,7 @@ function validateFigureBlock(
   }
 }
 
-function validateMaterialBlock(
+export function validateMaterialBlock(
   matNode: PoserNode,
   matPath: string,
   addError: (code: string, message: string, path?: string) => void

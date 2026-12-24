@@ -78,7 +78,7 @@ describe('Poser AST Core & Node Engine', () => {
   });
 
   it('should parse the real 3.3MB Poser test fixture source.cr2 without error', async () => {
-    const fixturePath = path.resolve(__dirname, 'fixtures/source.cr2');
+    const fixturePath = path.resolve(__dirname, '../../../../!testFixtures/poser/source.cr2');
 
     const root = await PoserReader.loadFromFile(fixturePath);
     expect(root.children.length).toBeGreaterThan(0);

@@ -6,7 +6,7 @@ import { PoserReader, PoserNode, Cr2Builder, validateCr2 } from '../src/index.js
 
 describe('CR2 Validator (validateCr2)', () => {
   it('should validate known-good Cookie Shirt.cr2 as valid with 0 errors', async () => {
-    const goodPath = path.resolve(__dirname, 'fixtures/Cookie Shirt.cr2');
+    const goodPath = path.resolve(__dirname, '../../../../!testFixtures/poser/Cookie Shirt.cr2');
     const content = await fs.readFile(goodPath, 'utf-8');
 
     // Test both string and PoserNode inputs
@@ -21,7 +21,7 @@ describe('CR2 Validator (validateCr2)', () => {
   });
 
   it('should validate known-good source.cr2 as valid with 0 errors', async () => {
-    const sourcePath = path.resolve(__dirname, 'fixtures/source.cr2');
+    const sourcePath = path.resolve(__dirname, '../../../../!testFixtures/poser/source.cr2');
     const parsedNode = await PoserReader.loadFromFile(sourcePath);
 
     const res = validateCr2(parsedNode);
@@ -30,7 +30,7 @@ describe('CR2 Validator (validateCr2)', () => {
   });
 
   it('should detect all structural and syntactic violations in known-bad my_hairstyle.cr2', async () => {
-    const badPath = path.resolve(__dirname, 'fixtures/my_hairstyle.cr2');
+    const badPath = path.resolve(__dirname, '../../../../!testFixtures/poser/my_hairstyle.cr2');
     const content = await fs.readFile(badPath, 'utf-8');
 
     const res = validateCr2(content);
@@ -81,7 +81,7 @@ describe('CR2 Validator (validateCr2)', () => {
   });
 
   it('should detect all 6 Poser crash defects in Test_Ponytail_10_31.cr2', async () => {
-    const crashPath = path.resolve(__dirname, 'fixtures/Test_Ponytail_10_31.cr2');
+    const crashPath = path.resolve(__dirname, '../../../../!testFixtures/poser/Test_Ponytail_10_31.cr2');
     const content = await fs.readFile(crashPath, 'utf-8');
 
     const res = validateCr2(content);

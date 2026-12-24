@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { WavefrontMesh, WavefrontWriter } from 'atp-geometry';
 import { Cr2Builder } from './cr2-builder.js';
+import { Pp2Builder } from './pp2-builder.js';
 import { PoserPathResolver } from '../core/path-resolver.js';
 
 
@@ -26,6 +27,19 @@ export interface ExportPairOptions {
 export interface ExportPairResult {
   objAbsolutePath: string;
   cr2AbsolutePath: string;
+  objRelativePoserPath: string;
+}
+
+export interface ExportPropOptions {
+  runtimeDir: string;
+  propName: string;
+  geometrySubfolder?: string;
+  propsSubfolder?: string;
+}
+
+export interface ExportPropResult {
+  objAbsolutePath: string;
+  pp2AbsolutePath: string;
   objRelativePoserPath: string;
 }
 
@@ -76,6 +90,53 @@ export class PoserAssetPipeline {
     return {
       objAbsolutePath: absoluteObjPath,
       cr2AbsolutePath: absoluteCr2Path,
+      objRelativePoserPath: relativeObjPath,
+    };
+  }
+
+  /**
+   * Validates and exports both the Wavefront OBJ geometry and the matching Poser PP2 prop file.
+   */
+  static async exportPropPair(
+    mesh: WavefrontMesh,
+    pp2: Pp2Builder,
+    options: ExportPropOptions
+  ): Promise<ExportPropResult> {
+    const geomFolder = options.geometrySubfolder ?? options.propName;
+    const propsFolder = options.propsSubfolder ?? options.propName;
+
+    const relativeObjPath = `:Runtime:Geometries:${geomFolder}:${options.propName}.obj`;
+    const absoluteObjPath = path.join(
+      options.runtimeDir,
+      'Runtime',
+      'Geometries',
+      geomFolder,
+      `${options.propName}.obj`
+    );
+    const absolutePp2Path = path.join(
+      options.runtimeDir,
+      'Runtime',
+      'Libraries',
+      'Props',
+      propsFolder,
+      `${options.propName}.pp2`
+    );
+
+    await import('node:fs/promises').then(async (fs) => {
+      await fs.mkdir(path.dirname(absoluteObjPath), { recursive: true });
+      await fs.mkdir(path.dirname(absolutePp2Path), { recursive: true });
+    });
+
+    await WavefrontWriter.exportToFile(mesh, absoluteObjPath, {
+      headerComment: `Geometry for ${options.propName}`,
+    });
+
+    pp2.setGeometryPath(relativeObjPath);
+    await pp2.exportToDisk(absolutePp2Path);
+
+    return {
+      objAbsolutePath: absoluteObjPath,
+      pp2AbsolutePath: absolutePp2Path,
       objRelativePoserPath: relativeObjPath,
     };
   }

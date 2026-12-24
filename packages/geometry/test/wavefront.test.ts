@@ -294,7 +294,7 @@ describe('Wavefront OBJ Engine & Extended Mesh Features', () => {
   });
 
   it('should load real Wavefront OBJ test fixture sphere.obj without error', async () => {
-    const fixturePath = path.resolve(__dirname, 'fixtures/sphere.obj');
+    const fixturePath = path.resolve(__dirname, '../../../../!testFixtures/geometry/sphere.obj');
     const mesh = await WavefrontReader.loadFromFile(fixturePath);
     expect(mesh.vertices.length).toBeGreaterThan(100);
     expect(mesh.faces.length).toBeGreaterThan(100);

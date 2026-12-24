@@ -403,6 +403,147 @@ export class ChannelsNode extends PoserNode {
   }
 
   /**
+   * Populates standard Poser PP2 prop channels (OriginX/Y/Z, propagatingScale*,
+   * yRotate/xRotate/zRotate, xTran/yTran/zTran, xOffB/yOffB/zOffB).
+   */
+  createPropChannels(origin: Vector3 = new Vector3(0, 0, 0)): void {
+    const preservedMorphs = this.children.filter((c) => c instanceof TargetGeomNode);
+    const preservedMasterDials = this.children.filter((c) => c.name.startsWith('valueParm '));
+
+    const groups = this.getOrCreateGroups();
+    this.children = [groups];
+
+    for (const p of [
+      'Scale',
+      'xScale',
+      'yScale',
+      'zScale',
+      'yRotate',
+      'xRotate',
+      'zRotate',
+      'xTran',
+      'yTran',
+      'zTran',
+    ]) {
+      this.addParamToGroup('Transform', p);
+    }
+    for (const p of ['OriginX', 'OriginY', 'OriginZ']) {
+      this.addParamToGroup('Other', p);
+    }
+
+    for (const m of preservedMorphs) {
+      this.children.push(m);
+    }
+    for (const d of preservedMasterDials) {
+      this.children.push(d);
+    }
+
+    for (const [chType, chName, disp, val] of [
+      ['xOffsetA', 'OriginX', 'originX', origin.x],
+      ['yOffsetA', 'OriginY', 'originY', origin.y],
+      ['zOffsetA', 'OriginZ', 'originZ', origin.z],
+    ] as [JointChannelType, string, string, number][]) {
+      this.children.push(
+        new JointNode(this, chType, chName, {
+          displayName: disp,
+          initValue: val,
+          hidden: 1,
+          forceLimits: 0,
+          min: -100000,
+          max: 100000,
+          trackingScale: 0.004,
+          staticKey: 1,
+          keyValue: 0,
+          staticValue: val,
+        })
+      );
+    }
+
+    for (const [chType, chName, disp] of [
+      ['propagatingScale', 'Scale', 'scale'],
+      ['propagatingScaleX', 'xScale', 'xScale'],
+      ['propagatingScaleY', 'yScale', 'yScale'],
+      ['propagatingScaleZ', 'zScale', 'zScale'],
+    ] as [JointChannelType, string, string][]) {
+      this.children.push(
+        new JointNode(this, chType, chName, {
+          displayName: disp,
+          initValue: 1,
+          hidden: 0,
+          forceLimits: 0,
+          min: 0.001,
+          max: 100000,
+          trackingScale: 0.004,
+          staticKey: 0,
+          keyValue: 1,
+        })
+      );
+    }
+
+    for (const [chType, chName, disp] of [
+      ['rotateY', 'yRotate', 'yrot'],
+      ['rotateX', 'xRotate', 'xrot'],
+      ['rotateZ', 'zRotate', 'zrot'],
+    ] as [JointChannelType, string, string][]) {
+      this.children.push(
+        new JointNode(this, chType, chName, {
+          displayName: disp,
+          initValue: 0,
+          hidden: 0,
+          forceLimits: 0,
+          min: -100000,
+          max: 100000,
+          trackingScale: 1,
+          staticKey: 0,
+          keyValue: 0,
+        })
+      );
+    }
+
+    for (const [chType, chName, disp] of [
+      ['translateX', 'xTran', 'xtran'],
+      ['translateY', 'yTran', 'ytran'],
+      ['translateZ', 'zTran', 'ztran'],
+    ] as [JointChannelType, string, string][]) {
+      this.children.push(
+        new JointNode(this, chType, chName, {
+          displayName: disp,
+          initValue: 0,
+          hidden: 0,
+          forceLimits: 0,
+          min: -100000,
+          max: 100000,
+          trackingScale: 0.001,
+          trackingScaleMult: 1.0,
+          staticKey: 0,
+          keyValue: 0,
+        })
+      );
+    }
+
+    for (const [chType, chName, val] of [
+      ['xOffsetB', 'xOffB', -origin.x],
+      ['yOffsetB', 'yOffB', -origin.y],
+      ['zOffsetB', 'zOffB', -origin.z],
+    ] as [JointChannelType, string, number][]) {
+      this.children.push(
+        new JointNode(this, chType, chName, {
+          displayName: chName,
+          initValue: val,
+          hidden: 1,
+          forceLimits: 0,
+          min: -100000,
+          max: 100000,
+          trackingScale: 0.004,
+          staticKey: 1,
+          keyValue: 0,
+          staticValue: val,
+        })
+      );
+    }
+  }
+
+  /**
    * Inserts parent-side joint deformation channels (<child>_twist*, <child>_joint*, <child>_smoo*)
    * when a child bone is attached to this bone.
    */
